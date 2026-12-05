@@ -1,0 +1,14 @@
+Bootstrap: docker
+From: python:3.13-slim-bookworm
+
+%files
+    approaches /gpuLabelSHARK/approaches
+    core.py /gpuLabelSHARK/core.py
+    smartshark_plugin.py /gpuLabelSHARK/smartshark_plugin.py
+    setup.py /gpuLabelSHARK/setup.py
+    infer.py /gpuLabelSHARK/infer.py
+
+%post
+    apt-get update && apt-get install -y --no-install-recommends git && rm -rf /var/lib/apt/lists/*
+    pip install --no-cache-dir --upgrade pip
+    pip install --no-cache-dir /gpuLabelSHARK
