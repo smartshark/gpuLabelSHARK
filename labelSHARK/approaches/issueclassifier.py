@@ -7,7 +7,7 @@ import os
 import tempfile
 
 from pycoshark.mongomodels import Issue, Commit
-from core import LabelSHARK, BaseLabelApproach
+from labelSHARK.core import LabelSHARK, BaseLabelApproach
 
 
 
@@ -114,7 +114,7 @@ class IssueClassifier(BaseLabelApproach):
                     break
 
         self._labels.append(('bugfix', isbugfix))
-        self._log.info(f"Final assigned label for commit: bugfix = {isbugfix}")
+        self._log.debug(f"Final assigned label for commit: bugfix = {isbugfix}")
 
     def get_labels(self):
         return self._labels

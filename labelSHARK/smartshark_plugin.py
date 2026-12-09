@@ -8,7 +8,7 @@ import logging
 import timeit
 import copy
 
-from core import LabelSHARK
+from labelSHARK.core import LabelSHARK
 
 from mongoengine import connect, DoesNotExist
 from pycoshark.mongomodels import VCSSystem, Commit, Project, File
@@ -69,11 +69,11 @@ def main(args):
         basepath = os.path.dirname(os.path.abspath(__file__))
         for app in os.listdir(os.path.join(basepath, 'approaches/')):
             if app.endswith('.py') and app != '__init__.py':
-                __import__('approaches.{}'.format(app[:-3]))
+                __import__('labelSHARK.approaches.{}'.format(app[:-3]))
     else:
         # if we have a list of approaches import only those
         for app in args.approaches.split(','):
-            __import__('approaches.{}'.format(app))
+            __import__('labelSHARK.approaches.{}'.format(app))
 
     # add specific configs
     labelshark = LabelSHARK()

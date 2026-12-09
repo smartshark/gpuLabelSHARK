@@ -1,7 +1,7 @@
 {
     "name": "gpuLabelSHARK",
     "author": "Steffen Herbold",
-    "version": "2.2.1",
+    "version": "1.0.0",
     "plugin_type": "other",
     "description": "Label commit data.",
     "linux_libraries": [],

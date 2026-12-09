@@ -2,10 +2,8 @@ Bootstrap: docker
 From: python:3.13-slim-bookworm
 
 %files
-    approaches /gpuLabelSHARK/approaches
-    core.py /gpuLabelSHARK/core.py
-    smartshark_plugin.py /gpuLabelSHARK/smartshark_plugin.py
-    setup.py /gpuLabelSHARK/setup.py
+    labelSHARK /gpuLabelSHARK/labelSHARK
+    pyproject.toml /gpuLabelSHARK/pyproject.toml
     infer.py /gpuLabelSHARK/infer.py
 
 %post

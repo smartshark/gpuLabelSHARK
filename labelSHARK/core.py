@@ -38,7 +38,7 @@ class LabelSHARK(object):
         """
 
         for app in self.approaches:
-            app_name = app.__module__.replace('approaches.', '')
+            app_name = app.__module__.replace('labelSHARK.approaches.', '')
             self._log.debug('setting commit for {}'.format(app_name))
             try:
                 app.set_commit(commit)
@@ -54,7 +54,7 @@ class LabelSHARK(object):
         ret = []
         for app in self.approaches:
             # we want the module name without the approaches package as prefix
-            app_name = app.__module__.replace('approaches.', '')
+            app_name = app.__module__.replace('labelSHARK.approaches.', '')
             self._log.debug('getting labels from {}'.format(app_name))
 
             # every plugin should return a list of tuples

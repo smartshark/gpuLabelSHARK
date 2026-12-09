@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gpuLabelSHARK"
+version = "1.0.0"
+description = "Commit labeling for smartSHARK."
+authors = [{ name = "Steffen Herbold" }]
+requires-python = ">=3.10"
+dependencies = [
+    "pandas",
+    "mongoengine>=0.23.1",
+    "pymongo>=3.12.2",
+    "pycoshark @ git+https://github.com/smartshark/pycoSHARK.git@2.0.2",
+    "torch>=2.13",
+    "transformers>=5.13",
+    "datasets>=5.0",
+    "accelerate>=1.14",
+    "scikit-learn>=1.9",
+    "numpy>=2.5",
+]
+
+[project.scripts]
+gpulabelshark = "labelSHARK.smartshark_plugin:main"
+
+[tool.setuptools.packages.find]
+include = ["labelSHARK*"]

@@ -4,85 +4,19 @@
             "collection_name": "commit",
             "desc": "Information about the different commits of a project are stored in this collection",
             "fields": [
-            {  
-               "type": "StructType",
-               "logical_type": "Nested",
-               "field_name": "labels",
-               "desc": "Labels for this commit.",
-               "fields": [
-                  {
-                     "type": "BooleanType",
-                     "logical_type": ["CommitLabel", "BugfixLabel"],
-                     "field_name": "adjustedszz_bugfix",
-                     "desc": "True if this commit is a bug-fixing commit according to the adjustedszz approach, see https://smartshark.github.io/labelSHARK/approaches.html"
-                  },
-                 {
-                     "type": "BooleanType",
-                     "logical_type": ["CommitLabel", "BugfixLabel"],
-                     "field_name": "issueonly_bugfix",
-                     "desc": "True if this commit is a bug-fixing commit according to the linked issue"
-                  },
-                 {
-                     "type": "BooleanType",
-                     "logical_type": ["CommitLabel", "BugfixLabel"],
-                     "field_name": "issuefasttext_bugfix",
-                     "desc": "True if this commit is a bug-fixing commit according to the linked issue and if the issue type is predicted as bugfix using a text classifier"
-                  },
-                 {
-                     "type": "BooleanType",
-                     "logical_type": ["CommitLabel", "BugfixLabel"],
-                     "field_name": "validated_bugfix",
-                     "desc": "True if this commit is a manually validated bug fixing commit, i..e, there is a validated link to a validated bug issue"
-                  },
-                 {
-                     "type": "BooleanType",
-                     "logical_type": ["CommitLabel", "FeatureAddLabel"],
-                     "field_name": "issueonly_featureadd",
-                     "desc": "True if this commit added a feature according to the linked issue"
-                  },
-                 {
-                     "type": "BooleanType",
-                     "logical_type": ["CommitLabel", "TestLabel"],
-                     "field_name": "testchange_javacode",
-                     "desc": "True if this commit changed Java test code (e.g., JUnit)"
-                  },
-                 {
-                     "type": "BooleanType",
-                     "logical_type": ["CommitLabel", "RefactoringLabel"],
-                     "field_name": "refactoring_keywords",
-                     "desc": "True if a refactoring was detected using keyword matching"
-                  },
-                 {
-                     "type": "BooleanType",
-                     "logical_type": ["CommitLabel", "RefactoringLabel"],
-                     "field_name": "refactoring_codebased",
-                     "desc": "True a refactoring was detected based on the changes in the Java code"
-                  },
-                 {
-                     "type": "BooleanType",
-                     "logical_type": ["CommitLabel", "DocumentationLabel"],
-                     "field_name": "documentation_javamultiline",
-                     "desc": "True a a change to a multiline comment (/**/) was detected in the hunk of a java file"
-                  },
-                 {
-                     "type": "BooleanType",
-                     "logical_type": ["CommitLabel", "DocumentationLabel"],
-                     "field_name": "documentation_javainline",
-                     "desc": "True a a change to a inline comment (//) was detected in the hunk of a java file"
-                  },
-                 {
-                     "type": "BooleanType",
-                     "logical_type": ["CommitLabel", "DocumentationLabel"],
-                     "field_name": "documentation_technicaldept_add",
-                     "desc": "True if technical dept was admitted as an inline comment (// TODO/FIXME/XXX)"
-                  },
-                 {
-                     "type": "BooleanType",
-                     "logical_type": ["CommitLabel", "DocumentationLabel"],
-                     "field_name": "documentation_technicaldept_remove",
-                     "desc": "True if technical dept was removed from an inline comment (// TODO/FIXME/XXX)"
-                  }
-                ]
+                {
+                    "type": "StructType",
+                    "logical_type": "Nested",
+                    "field_name": "labels",
+                    "desc": "Labels for this commit.",
+                    "fields": [
+                        {
+                            "type": "BooleanType",
+                            "logical_type": ["CommitLabel", "BugfixLabel"],
+                            "field_name": "issueclassifier_bugfix",
+                            "desc": "True if this commit is linked to an issue predicted as a bugfix using the CodeLlama classifier"
+                        }
+                    ]
                 }
             ]
         }
