@@ -1,98 +1,171 @@
 import logging
-import pathlib
-import json
-import time
-import subprocess
-import os
+import re
 import tempfile
+import time
 
-from pycoshark.mongomodels import Issue, Commit
+import numpy as np
+import torch
+from datasets import Dataset
+from pycoshark.mongomodels import Issue, Commit, VCSSystem, IssueSystem
+from transformers import (
+    AutoModelForSequenceClassification,
+    AutoTokenizer,
+    DataCollatorWithPadding,
+    Trainer,
+    TrainingArguments,
+)
+
 from labelSHARK.core import LabelSHARK, BaseLabelApproach
 
+
+GENERIC_LABEL_PATTERN = re.compile(r"^LABEL_\d+$")
+
+
+def softmax(logits):
+    shifted = logits - logits.max(axis=-1, keepdims=True)
+    exponentials = np.exp(shifted)
+    return exponentials / exponentials.sum(axis=-1, keepdims=True)
+
+
+def label_name(label_id, id_to_label):
+    if id_to_label and label_id in id_to_label:
+        return id_to_label[label_id]
+    return str(label_id)
+
+
+def resolve_label_mapping(config):
+    id2label = getattr(config, "id2label", None)
+    if id2label:
+        labels = [str(label) for label in id2label.values()]
+        if all(GENERIC_LABEL_PATTERN.match(label) for label in labels):
+            return None
+        return {
+            int(label_id): str(label)
+            for label_id, label in id2label.items()
+        }
+    return None
 
 
 @LabelSHARK.approach
 class IssueClassifier(BaseLabelApproach):
     """
-    This labels commits as bugfix based on issue links and predictions is the issues are bugs with the HuggingFace
-    classifier
+    This labels commits as bugfix based on issue links and predicts if the issues are bugs with the HuggingFace
+    classifier (aieng-lab/CodeLlama-7b-hf_bug-issue).
+
+    Approach/model: Fabian C. Peña and Steffen Herbold (2025), "Evaluating Large Language Models on Non-Code Software Engineering Tasks" (https://huggingface.co/aieng-lab/CodeLlama-7b-hf_bug-issue).
+    Inference logic adapted from: https://git.fim.uni-passau.de/aie/guides/faith-slurm-llm-inference/
     """
 
     def __init__(self):
         self._log = logging.getLogger('labelSHARK.' + self.__class__.__name__)
         self._labels = []
-        self._plugin_dir = pathlib.Path(os.path.dirname(os.path.abspath(__file__))).parent
         self._batch_processed = False
         self._issue_cache = {}
 
-
-    def _run_batch_inference(self):
+    def _run_batch_inference(self, vcs_system_ids):
         self._log.info("First commit detected. Starting one-time batch inference for all linked issues...")
 
         linked_issue_ids = set()
-        for commit in Commit.objects(linked_issue_ids__exists=True).only('linked_issue_ids'):
+        for commit in Commit.objects(vcs_system_ids__in=vcs_system_ids, linked_issue_ids__exists=True).only('linked_issue_ids'):
             if commit.linked_issue_ids:
                 linked_issue_ids.update(commit.linked_issue_ids)
 
-        all_issues = Issue.objects(id__in=list(linked_issue_ids))
-        issues_to_process = []
+        vcs = VCSSystem.objects(id__in=vcs_system_ids).only('project_id').first()
+        issue_system_ids = [its.id for its in IssueSystem.objects(project_id=vcs.project_id).only('id')] if vcs else []
+        all_issues = Issue.objects(issue_system_ids__in=issue_system_ids, id__in=list(linked_issue_ids)) if linked_issue_ids and issue_system_ids else []
+        texts = []
         issue_ids_in_order = []
 
         for issue in all_issues:
             desc = issue.desc or ''
             title = issue.title or ''
             combined_text = "Title: {} \n Description: {}".format(title.replace('\n', ' '), desc.replace('\n', ' '))
-            
-            issues_to_process.append({
-                "id": str(issue.id),
-                "text": combined_text
-            })
-            # Map exact text back to ID for parsing later
+            texts.append(re.sub(r"\s+", " ", combined_text).strip())
             issue_ids_in_order.append(str(issue.id))
 
-        if not issues_to_process:
+        if not texts:
             self._log.info("No issues found in the database. Skipping inference.")
             self._batch_processed = True
             return
-        
-        infer_script = self._plugin_dir / "infer.py"
-        if not infer_script.exists():
-            infer_script = self._plugin_dir.parent / "infer.py"
 
         classification_start_time = time.time()
-        self._log.info(f"Running local GPU batch inference on {len(issues_to_process)} issues...")
+        self._log.info(f"Running local GPU batch inference on {len(texts)} issues...")
 
-        with tempfile.TemporaryDirectory() as tmpdir:
-            input_path = pathlib.Path(tmpdir) / "issues_to_classify.json"
-            output_dir = pathlib.Path(tmpdir) / "output"
-            with open(input_path, "w", encoding="utf-8") as f:
-                json.dump(issues_to_process, f, indent=4)
-            subprocess.run(
-                [
-                    "python3", "-u", str(infer_script),
-                    "--task", "classification",
-                    "--model-name", "aieng-lab/CodeLlama-7b-hf_bug-issue",
-                    "--data-file", str(input_path),
-                    "--text-column", "text",
-                    "--output-dir", str(output_dir),
-                    "--save-probabilities",
-                    "--batch-size", "1",
-                ],
-                check=True,
+        model_name = "aieng-lab/CodeLlama-7b-hf_bug-issue"
+        max_length = 512
+        batch_size = 1
+        dtype = "auto"
+
+        tokenizer = AutoTokenizer.from_pretrained(model_name)
+
+        if tokenizer.pad_token is None:
+            tokenizer.pad_token = tokenizer.eos_token
+
+        model = AutoModelForSequenceClassification.from_pretrained(
+            model_name,
+            torch_dtype="auto"
+        )
+        model.eval()
+
+        id_to_label = resolve_label_mapping(model.config)
+        dataset = Dataset.from_dict({"text": texts})
+
+        def tokenize_batch(batch):
+            return tokenizer(
+                batch["text"],
+                truncation=True,
+                max_length=max_length
             )
 
-            predictions_file = output_dir / "results" / "predictions.jsonl"
-            if not predictions_file.exists():
-                raise RuntimeError(f"Inference finished but missing {predictions_file}")
-            
-            self._log.info(f"Reading batch prediction results from {predictions_file}...")
-            with open(predictions_file, "r", encoding="utf-8") as f:
-                for index, line in enumerate(f):
-                    res = json.loads(line)
-                    if index < len(issue_ids_in_order):
-                        issue_id = issue_ids_in_order[index]
-                        is_bug = str(res.get("predicted_label", "")).lower() in ["bug", "bugfix", "1"]
-                        self._issue_cache[issue_id] = is_bug
+        tokenized = dataset.map(
+            tokenize_batch,
+            batched=True,
+            remove_columns=[
+                column
+                for column in dataset.column_names
+                if column != "labels"
+            ],
+            desc="Tokenizing"
+        )
+
+        data_collator = DataCollatorWithPadding(
+            tokenizer=tokenizer,
+            pad_to_multiple_of=(8 if torch.cuda.is_available() else None)
+        )
+
+        use_cuda = torch.cuda.is_available()
+        supports_bf16 = use_cuda and torch.cuda.is_bf16_supported()
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            prediction_args = TrainingArguments(
+                output_dir=tmpdir,
+                per_device_eval_batch_size=batch_size,
+                dataloader_num_workers=0,
+                report_to="none",
+                seed=42,
+                bf16_full_eval=(dtype == "auto" and supports_bf16),
+                fp16_full_eval=(dtype == "auto" and use_cuda and not supports_bf16)
+            )
+
+            trainer = Trainer(
+                model=model,
+                args=prediction_args,
+                processing_class=tokenizer,
+                data_collator=data_collator
+            )
+
+            prediction_output = trainer.predict(tokenized, metric_key_prefix="test")
+
+        logits = np.asarray(prediction_output.predictions, dtype=np.float32)
+        predictions = np.argmax(logits, axis=-1)
+        probabilities = softmax(logits)
+
+        for index, predicted_id in enumerate(predictions):
+            if index < len(issue_ids_in_order):
+                issue_id = issue_ids_in_order[index]
+                predicted_label = label_name(int(predicted_id), id_to_label)
+                is_bug = str(predicted_label).lower() in ["bug", "bugfix", "1"]
+                self._issue_cache[issue_id] = is_bug
         total_duration = time.time() - classification_start_time
         self._log.info(f"Successfully cached {len(self._issue_cache)} classifications in {total_duration:.2f} seconds.")
         self._batch_processed = True
@@ -103,7 +176,7 @@ class IssueClassifier(BaseLabelApproach):
 
         # Run the batch inference on the very first commit only
         if not self._batch_processed:
-            self._run_batch_inference()
+            self._run_batch_inference(commit.vcs_system_ids)
 
         # Instantly check the cache for this commit's linked issues
         if commit.linked_issue_ids is not None and len(commit.linked_issue_ids) > 0:
