@@ -15,7 +15,7 @@ from transformers import (
     TrainingArguments,
 )
 
-from labelSHARK.core import LabelSHARK, BaseLabelApproach
+from gpulabelshark.core import GpuLabelSHARK, BaseLabelApproach
 
 
 GENERIC_LABEL_PATTERN = re.compile(r"^LABEL_\d+$")
@@ -46,7 +46,7 @@ def resolve_label_mapping(config):
     return None
 
 
-@LabelSHARK.approach
+@GpuLabelSHARK.approach
 class IssueClassifier(BaseLabelApproach):
     """
     This labels commits as bugfix based on issue links and predicts if the issues are bugs with the HuggingFace
@@ -57,7 +57,7 @@ class IssueClassifier(BaseLabelApproach):
     """
 
     def __init__(self):
-        self._log = logging.getLogger('labelSHARK.' + self.__class__.__name__)
+        self._log = logging.getLogger('gpuLabelSHARK.' + self.__class__.__name__)
         self._labels = []
         self._batch_processed = False
         self._issue_cache = {}

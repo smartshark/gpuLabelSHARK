@@ -8,7 +8,7 @@ import logging
 import timeit
 import copy
 
-from labelSHARK.core import LabelSHARK
+from gpulabelshark.core import GpuLabelSHARK
 
 from mongoengine import connect, DoesNotExist
 from pycoshark.mongomodels import VCSSystem, Commit, Project, File
@@ -29,7 +29,7 @@ Commit._meta = remove_index(Commit)
 
 # set up logging, we log everything to stdout except for errors which go to stderr
 # this is then picked up by serverSHARK
-log = logging.getLogger('labelSHARK')
+log = logging.getLogger('gpuLabelSHARK')
 log.setLevel(logging.INFO)
 i = logging.StreamHandler(sys.stdout)
 e = logging.StreamHandler(sys.stderr)
@@ -69,21 +69,21 @@ def main(args):
         basepath = os.path.dirname(os.path.abspath(__file__))
         for app in os.listdir(os.path.join(basepath, 'approaches/')):
             if app.endswith('.py') and app != '__init__.py':
-                __import__('labelSHARK.approaches.{}'.format(app[:-3]))
+                __import__('gpulabelshark.approaches.{}'.format(app[:-3]))
     else:
         # if we have a list of approaches import only those
         for app in args.approaches.split(','):
-            __import__('labelSHARK.approaches.{}'.format(app))
+            __import__('gpulabelshark.approaches.{}'.format(app))
 
     # add specific configs
-    labelshark = LabelSHARK()
+    gpulabelshark = GpuLabelSHARK()
     commit_count = Commit.objects(vcs_system_ids=vcs.id).count()
 
     for i,commit in enumerate(Commit.objects(vcs_system_ids=vcs.id).only('id', 'revision_hash', 'vcs_system_ids', 'message', 'linked_issue_ids', 'parents', 'fixed_issue_ids', 'szz_issue_ids').timeout(False)):
         if i%100 == 0:
             log.info("%i/%i  commits finished", i, commit_count)
-        labelshark.set_commit(commit)
-        labels = labelshark.get_labels()
+        gpulabelshark.set_commit(commit)
+        labels = gpulabelshark.get_labels()
 
         #log.info('commit: {}, labels: {}'.format(commit.revision_hash, labels))
 

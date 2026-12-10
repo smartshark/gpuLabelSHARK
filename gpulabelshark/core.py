@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 
 """The core module contains the abstract base class for labeling approaches
-and the LabelSHARK class which provides the rough plugin structure for approaches.
+and the GpuLabelSHARK class which provides the rough plugin structure for approaches.
 """
 
 import abc
@@ -21,8 +21,8 @@ class BaseLabelApproach(metaclass=abc.ABCMeta):
         pass
 
 
-class LabelSHARK(object):
-    """LabelSHARK plugin structure.
+class GpuLabelSHARK(object):
+    """GpuLabelSHARK plugin structure.
 
     This class calls every registered labeling approach plugin.
     """
@@ -38,7 +38,7 @@ class LabelSHARK(object):
         """
 
         for app in self.approaches:
-            app_name = app.__module__.replace('labelSHARK.approaches.', '')
+            app_name = app.__module__.replace('gpulabelshark.approaches.', '')
             self._log.debug('setting commit for {}'.format(app_name))
             try:
                 app.set_commit(commit)
@@ -54,7 +54,7 @@ class LabelSHARK(object):
         ret = []
         for app in self.approaches:
             # we want the module name without the approaches package as prefix
-            app_name = app.__module__.replace('labelSHARK.approaches.', '')
+            app_name = app.__module__.replace('gpulabelshark.approaches.', '')
             self._log.debug('getting labels from {}'.format(app_name))
 
             # every plugin should return a list of tuples
@@ -69,9 +69,9 @@ class LabelSHARK(object):
 
     @classmethod
     def approach(cls, approach):
-        """Registers an approach with LabelSHARK.
+        """Registers an approach with GpuLabelSHARK.
 
-        Should be used with the @LabelSHARk.approach decorator on the class implementing the approach.
+        Should be used with the @GpuLabelSHARK.approach decorator on the class implementing the approach.
         """
 
         if approach not in cls.approaches:

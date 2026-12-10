@@ -22,7 +22,7 @@ dependencies = [
 ]
 
 [project.scripts]
-gpulabelshark = "labelSHARK.smartshark_plugin:main"
+gpulabelshark = "gpulabelshark.smartshark_plugin:main"
 
 [tool.setuptools.packages.find]
-include = ["labelSHARK*"]
+include = ["gpulabelshark*"]

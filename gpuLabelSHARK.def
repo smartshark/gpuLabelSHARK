@@ -2,7 +2,7 @@ Bootstrap: docker
 From: python:3.13-slim-bookworm
 
 %files
-    labelSHARK /gpuLabelSHARK/labelSHARK
+    gpulabelshark /gpuLabelSHARK/gpulabelshark
     pyproject.toml /gpuLabelSHARK/pyproject.toml
 
 %post

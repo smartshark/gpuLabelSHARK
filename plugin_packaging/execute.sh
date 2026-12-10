@@ -44,4 +44,4 @@ if [ -n "$SSL_ENABLED" ] && [ "$SSL_ENABLED" != "None" ] && [ "$SSL_ENABLED" != 
     GPULABEL_ARGS+=(--ssl)
 fi
 
-apptainer exec --nv --no-home --bind "/shared/$USER:/shared/$USER" "$PLUGIN_PATH/gpuLabelSHARK.sif" python3 -m labelSHARK.smartshark_plugin "${GPULABEL_ARGS[@]}"
+apptainer exec --nv --no-home --bind "/shared/$USER:/shared/$USER" "$PLUGIN_PATH/gpuLabelSHARK.sif" python3 -m gpulabelshark.smartshark_plugin "${GPULABEL_ARGS[@]}"
