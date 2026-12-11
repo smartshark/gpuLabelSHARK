@@ -6,7 +6,8 @@ import time
 import numpy as np
 import torch
 from datasets import Dataset
-from pycoshark.mongomodels import Issue, Commit, VCSSystem, IssueSystem
+from datetime import datetime, timezone
+from pycoshark.mongomodels import Issue, Commit, VCSSystem, IssueSystem, GpuLabelResult
 from transformers import (
     AutoModelForSequenceClassification,
     AutoTokenizer,
@@ -74,14 +75,14 @@ class IssueClassifier(BaseLabelApproach):
         issue_system_ids = [its.id for its in IssueSystem.objects(project_id=vcs.project_id).only('id')] if vcs else []
         all_issues = Issue.objects(issue_system_ids__in=issue_system_ids, id__in=list(linked_issue_ids)) if linked_issue_ids and issue_system_ids else []
         texts = []
-        issue_ids_in_order = []
+        issues_in_order = []
 
         for issue in all_issues:
             desc = issue.desc or ''
             title = issue.title or ''
             combined_text = "Title: {} \n Description: {}".format(title.replace('\n', ' '), desc.replace('\n', ' '))
             texts.append(re.sub(r"\s+", " ", combined_text).strip())
-            issue_ids_in_order.append(str(issue.id))
+            issues_in_order.append(issue)
 
         if not texts:
             self._log.info("No issues found in the database. Skipping inference.")
@@ -161,11 +162,27 @@ class IssueClassifier(BaseLabelApproach):
         probabilities = softmax(logits)
 
         for index, predicted_id in enumerate(predictions):
-            if index < len(issue_ids_in_order):
-                issue_id = issue_ids_in_order[index]
+            if index < len(issues_in_order):
+                issue = issues_in_order[index]
                 predicted_label = label_name(int(predicted_id), id_to_label)
                 is_bug = str(predicted_label).lower() in ["bug", "bugfix", "1"]
-                self._issue_cache[issue_id] = is_bug
+                self._issue_cache[str(issue.id)] = is_bug
+
+                GpuLabelResult.objects(issue_id=issue.id, model=model_name).update_one(
+                    set__issue_system_id=issue.issue_system_ids[0],
+                    set__vcs_system_id=vcs.id,
+                    set__predicted_label_id=int(predicted_id),
+                    set__predicted_label=predicted_label,
+                    set__probabilities={
+                        label_name(label_id, id_to_label): float(probability)
+                        for label_id, probability in enumerate(probabilities[index])
+                    },
+                    set__is_bugfix=is_bug,
+                    set__max_length=max_length,
+                    set__batch_size=batch_size,
+                    set__created_at=datetime.now(timezone.utc),
+                    upsert=True,
+                )
         total_duration = time.time() - classification_start_time
         self._log.info(f"Successfully cached {len(self._issue_cache)} classifications in {total_duration:.2f} seconds.")
         self._batch_processed = True

@@ -12,7 +12,7 @@ dependencies = [
     "pandas",
     "mongoengine>=0.23.1",
     "pymongo>=3.12.2",
-    "pycoshark @ git+https://github.com/smartshark/pycoSHARK.git@2.0.2",
+    "pycoshark @ git+https://github.com/QP99410/pycoSHARK.git@ptran/update-plugin",
     "torch>=2.13",
     "transformers>=5.13",
     "datasets>=5.0",
