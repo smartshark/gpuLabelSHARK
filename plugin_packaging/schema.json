@@ -1,0 +1,24 @@
+{
+    "collections": [
+        {
+            "collection_name": "commit",
+            "desc": "Information about the different commits of a project are stored in this collection",
+            "fields": [
+                {
+                    "type": "StructType",
+                    "logical_type": "Nested",
+                    "field_name": "labels",
+                    "desc": "Labels for this commit.",
+                    "fields": [
+                        {
+                            "type": "BooleanType",
+                            "logical_type": ["CommitLabel", "BugfixLabel"],
+                            "field_name": "issueclassifier_bugfix",
+                            "desc": "True if this commit is linked to an issue predicted as a bugfix using the CodeLlama classifier"
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

@@ -1,0 +1,7 @@
+.env
+*.tar
+__pycache__/
+*.pyc
+inputs/
+outputs/
+logs/
