@@ -14,13 +14,7 @@
         "gres": "gpu:1",
         "constraint": "nvidiagpu&gpumem.24gib"
     },
-    "requires": [
-        {
-            "name": "gpuLinkSHARK",
-            "operator": ">=",
-            "version": "1.0.0"
-        }
-    ],
+    "requires": [],
     "arguments": [
         {
             "name": "plugin_path",

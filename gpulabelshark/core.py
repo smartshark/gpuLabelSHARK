@@ -13,11 +13,7 @@ class BaseLabelApproach(metaclass=abc.ABCMeta):
     """Abstract base class for labeling approaches."""
 
     @abc.abstractmethod
-    def set_commit(self, commit):
-        pass
-
-    @abc.abstractmethod
-    def get_labels(self):
+    def run_batch_inference(self, project_id):
         pass
 
 
@@ -31,41 +27,14 @@ class GpuLabelSHARK(object):
     def __init__(self):
         self._log = logging.getLogger(self.__class__.__name__)
 
-    def set_commit(self, commit):
-        """Passes the current commit model to the approach class.
-
-        :param obj commit: A Commit object from pycoshark models.
-        """
-
+    def run_batch_inference(self, project_id):
         for app in self.approaches:
             app_name = app.__module__.replace('gpulabelshark.approaches.', '')
-            self._log.debug('setting commit for {}'.format(app_name))
+            self._log.debug('running {} for project {}'.format(app_name, project_id))
             try:
-                app.set_commit(commit)
+                app.run_batch_inference(project_id)
             except Exception as e:
-                self._log.exception('error setting commit in {}'.format(app_name))
-
-    def get_labels(self):
-        """Calls every registered commit labeling approach to collect the labels.
-
-        Every collected label is prefixed with the name of the approach.
-        """
-
-        ret = []
-        for app in self.approaches:
-            # we want the module name without the approaches package as prefix
-            app_name = app.__module__.replace('gpulabelshark.approaches.', '')
-            self._log.debug('getting labels from {}'.format(app_name))
-
-            # every plugin should return a list of tuples
-            # this hould result in a list of: (approach_key, value)
-            try:
-                for k, v in app.get_labels():
-                    ret.append(('{}_{}'.format(app_name, k), v))
-            except Exception as e:
-                self._log.error('error getting labels from {}'.format(app_name))
-                self._log.exception(e)
-        return ret
+                self._log.exception('error running {} for project {}'.format(app_name, project_id))
 
     @classmethod
     def approach(cls, approach):

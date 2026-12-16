@@ -11,7 +11,7 @@ import copy
 from gpulabelshark.core import GpuLabelSHARK
 
 from mongoengine import connect, DoesNotExist
-from pycoshark.mongomodels import VCSSystem, Commit, Project, File
+from pycoshark.mongomodels import Issue, Project
 from pycoshark.utils import create_mongodb_uri_string
 from pycoshark.utils import get_base_argparser
 
@@ -24,8 +24,8 @@ def remove_index(cls):
     return tmp
 
 
-VCSSystem._meta = remove_index(VCSSystem)
-Commit._meta = remove_index(Commit)
+Issue._meta = remove_index(Issue)
+
 
 # set up logging, we log everything to stdout except for errors which go to stderr
 # this is then picked up by serverSHARK
@@ -59,10 +59,6 @@ def main(args):
         log.error('Project %s not found!' % args.project_name)
         sys.exit(1)
 
-    vcs = VCSSystem.objects(project_id=project_id).get()
-
-    log.info("Starting commit labeling")
-
     # import every approach defined or all
     if args.approaches == 'all':
         # just list every module in the package and import it
@@ -77,23 +73,10 @@ def main(args):
 
     # add specific configs
     gpulabelshark = GpuLabelSHARK()
-    commit_count = Commit.objects(vcs_system_ids=vcs.id).count()
-
-    for i,commit in enumerate(Commit.objects(vcs_system_ids=vcs.id).only('id', 'revision_hash', 'vcs_system_ids', 'message', 'linked_issue_ids', 'parents', 'fixed_issue_ids', 'szz_issue_ids').timeout(False)):
-        if i%100 == 0:
-            log.info("%i/%i  commits finished", i, commit_count)
-        gpulabelshark.set_commit(commit)
-        labels = gpulabelshark.get_labels()
-
-        #log.info('commit: {}, labels: {}'.format(commit.revision_hash, labels))
-
-        # save the labels
-        if labels:
-            tmp = {'set__labels__{}'.format(k): v for k, v in labels}
-            Commit.objects(id=commit.id).upsert_one(**tmp)
+    gpulabelshark.run_batch_inference(project_id)
 
     end = timeit.default_timer() - start
-    log.info("Finished commit labeling in {:.5f}s".format(end))
+    log.info("Finished issue annotation in {:.5f}s".format(end))
 
 
 if __name__ == '__main__':

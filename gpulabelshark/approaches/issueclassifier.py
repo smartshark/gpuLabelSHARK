@@ -7,7 +7,7 @@ import numpy as np
 import torch
 from datasets import Dataset
 from datetime import datetime, timezone
-from pycoshark.mongomodels import Issue, Commit, VCSSystem, IssueSystem, GpuLabelResult
+from pycoshark.mongomodels import Issue, IssueSystem, GpuLabelResult
 from transformers import (
     AutoModelForSequenceClassification,
     AutoTokenizer,
@@ -59,21 +59,16 @@ class IssueClassifier(BaseLabelApproach):
 
     def __init__(self):
         self._log = logging.getLogger('gpuLabelSHARK.' + self.__class__.__name__)
-        self._labels = []
-        self._batch_processed = False
-        self._issue_cache = {}
 
-    def _run_batch_inference(self, vcs_system_ids):
-        self._log.info("First commit detected. Starting one-time batch inference for all linked issues...")
+    def run_batch_inference(self, project_id):
+        model_name = "aieng-lab/CodeLlama-7b-hf_bug-issue"
+        safe_model_key = model_name.replace(".", "_").replace("$", "_")
 
-        linked_issue_ids = set()
-        for commit in Commit.objects(vcs_system_ids__in=vcs_system_ids, linked_issue_ids__exists=True).only('linked_issue_ids'):
-            if commit.linked_issue_ids:
-                linked_issue_ids.update(commit.linked_issue_ids)
-
-        vcs = VCSSystem.objects(id__in=vcs_system_ids).only('project_id').first()
-        issue_system_ids = [its.id for its in IssueSystem.objects(project_id=vcs.project_id).only('id')] if vcs else []
-        all_issues = Issue.objects(issue_system_ids__in=issue_system_ids, id__in=list(linked_issue_ids)) if linked_issue_ids and issue_system_ids else []
+        issue_system_ids = [its.id for its in IssueSystem.objects(project_id=project_id).only('id')]
+        all_issues = Issue.objects(
+            issue_system_ids__in=issue_system_ids,
+            __raw__={f"issue_type_predicted.{safe_model_key}": {"$exists": False}},
+        ).only('id', 'title', 'desc', 'issue_system_ids').timeout(False) if issue_system_ids else []
         texts = []
         issues_in_order = []
 
@@ -85,14 +80,12 @@ class IssueClassifier(BaseLabelApproach):
             issues_in_order.append(issue)
 
         if not texts:
-            self._log.info("No issues found in the database. Skipping inference.")
-            self._batch_processed = True
+            self._log.info("No unpredicted issues found in the database. Skipping inference.")
             return
 
         classification_start_time = time.time()
         self._log.info(f"Running local GPU batch inference on {len(texts)} issues...")
 
-        model_name = "aieng-lab/CodeLlama-7b-hf_bug-issue"
         max_length = 512
         batch_size = 1
         dtype = "auto"
@@ -166,11 +159,13 @@ class IssueClassifier(BaseLabelApproach):
                 issue = issues_in_order[index]
                 predicted_label = label_name(int(predicted_id), id_to_label)
                 is_bug = str(predicted_label).lower() in ["bug", "bugfix", "1"]
-                self._issue_cache[str(issue.id)] = is_bug
+                normalized_label = "bug" if is_bug else "non-bug"
+                Issue.objects(id=issue.id).update_one(
+                    __raw__={"$set": {f"issue_type_predicted.{safe_model_key}": normalized_label}}
+                )
 
                 GpuLabelResult.objects(issue_id=issue.id, model=model_name).update_one(
                     set__issue_system_id=issue.issue_system_ids[0],
-                    set__vcs_system_id=vcs.id,
                     set__predicted_label_id=int(predicted_id),
                     set__predicted_label=predicted_label,
                     set__probabilities={
@@ -184,27 +179,4 @@ class IssueClassifier(BaseLabelApproach):
                     upsert=True,
                 )
         total_duration = time.time() - classification_start_time
-        self._log.info(f"Successfully cached {len(self._issue_cache)} classifications in {total_duration:.2f} seconds.")
-        self._batch_processed = True
-
-    def set_commit(self, commit):
-        self._labels = []
-        isbugfix = False
-
-        # Run the batch inference on the very first commit only
-        if not self._batch_processed:
-            self._run_batch_inference(commit.vcs_system_ids)
-
-        # Instantly check the cache for this commit's linked issues
-        if commit.linked_issue_ids is not None and len(commit.linked_issue_ids) > 0:
-            for issue_id in commit.linked_issue_ids:
-                # If the issue ID is in the cache and evaluated to True (bug)
-                if self._issue_cache.get(str(issue_id), False):
-                    isbugfix = True
-                    break
-
-        self._labels.append(('bugfix', isbugfix))
-        self._log.debug(f"Final assigned label for commit: bugfix = {isbugfix}")
-
-    def get_labels(self):
-        return self._labels
+        self._log.info(f"Successfully predicted {len(issues_in_order)} issues in {total_duration:.2f} seconds.")
