@@ -1,0 +1,11 @@
+Bootstrap: docker
+From: python:3.13-slim-bookworm
+
+%files
+    gpulabelshark /gpuLabelSHARK/gpulabelshark
+    pyproject.toml /gpuLabelSHARK/pyproject.toml
+
+%post
+    apt-get update && apt-get install -y --no-install-recommends git && rm -rf /var/lib/apt/lists/*
+    pip install --no-cache-dir --upgrade pip
+    pip install --no-cache-dir /gpuLabelSHARK

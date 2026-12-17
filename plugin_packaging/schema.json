@@ -1,0 +1,90 @@
+{
+    "collections": [
+        {
+            "collection_name": "issue",
+            "desc": "Information about the issues of a project are stored in this collection",
+            "fields": [
+                {
+                    "type": "StructType",
+                    "logical_type": "Nested",
+                    "field_name": "issue_type_predicted",
+                    "desc": "Predicted issue types keyed by sanitized model name (e.g., bug or non-bug)."
+                }
+            ]
+        },
+        {
+            "collection_name": "gpu_label_result",
+            "desc": "Per-issue classification audit records from gpuLabelSHARK.",
+            "fields": [
+                {
+                    "type": "ObjectIdType",
+                    "logical_type": "OID",
+                    "field_name": "_id",
+                    "desc": "Identifier of the document."
+                },
+                {
+                    "type": "ObjectIdType",
+                    "logical_type": "RID",
+                    "reference_to": "issue",
+                    "field_name": "issue_id",
+                    "desc": "ObjectID of the classified issue."
+                },
+                {
+                    "type": "ObjectIdType",
+                    "logical_type": "RID",
+                    "reference_to": "issue_system",
+                    "field_name": "issue_system_id",
+                    "desc": "ObjectID of the issue_system."
+                },
+                {
+                    "type": "StringType",
+                    "logical_type": "Name",
+                    "field_name": "model",
+                    "desc": "HuggingFace classifier model identifier used."
+                },
+                {
+                    "type": "IntegerType",
+                    "logical_type": "ID",
+                    "field_name": "predicted_label_id",
+                    "desc": "Numeric class ID predicted by the model."
+                },
+                {
+                    "type": "StringType",
+                    "logical_type": "Name",
+                    "field_name": "predicted_label",
+                    "desc": "Resolved label name for the predicted class ID."
+                },
+                {
+                    "type": "StructType",
+                    "logical_type": "Nested",
+                    "field_name": "probabilities",
+                    "desc": "Mapping from label name to softmax probability."
+                },
+                {
+                    "type": "BooleanType",
+                    "logical_type": "Other",
+                    "field_name": "is_bugfix",
+                    "desc": "True if the predicted label indicates a bug/bugfix issue."
+                },
+                {
+                    "type": "IntegerType",
+                    "logical_type": "Number",
+                    "field_name": "max_length",
+                    "desc": "Maximum token sequence length used for tokenization."
+                },
+                {
+                    "type": "IntegerType",
+                    "logical_type": "Count",
+                    "field_name": "batch_size",
+                    "desc": "Per-device evaluation batch size used for inference."
+                },
+                {
+                    "type": "DateType",
+                    "logical_type": "Date",
+                    "field_name": "created_at",
+                    "desc": "UTC timestamp when stored."
+                }
+            ]
+        }
+    ]
+}
